@@ -1,0 +1,35 @@
+# Content Cognition Engine (cce) — remote MCP for claude.ai (any container host behind HTTPS).
+# Claude is the generator; these tools supply RAG + voice guide/exemplars + likeness scoring.
+# No API key, no generation here. Mirrors the CVC search Dockerfile.
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Serving deps only (query-time: sqlite + prebuilt index + MiniLM + a tiny sklearn model).
+RUN pip install --no-cache-dir \
+      "mcp>=1.2,<2" \
+      "sentence-transformers>=2.2" \
+      "scikit-learn>=1.3" \
+      "numpy>=1.24"
+
+# Bake MiniLM so startup + likeness scoring are offline + fast.
+RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('all-MiniLM-L6-v2')"
+ENV HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
+
+# OAuth client/token store on a persistent volume (mount a persistent volume at /data).
+ENV CVC_AUTH_DB=/data/auth.db
+RUN mkdir -p /data
+
+# cce tools need the corpus index + the trained likeness model (NOT drafter.db).
+ENV CVC_BASE=/app/index
+ENV CVC_LIKENESS_MODEL_PATH=/app/likeness_model.joblib
+
+COPY scripts/ ./scripts/
+COPY cce/ ./cce/
+COPY cce_mcp.py mcp_auth.py ./
+COPY index/ ./index/
+COPY likeness_model.joblib ./likeness_model.joblib
+
+# PORT + RAILWAY_PUBLIC_DOMAIN are injected by Railway at runtime; cce_mcp.py reads them
+# (auto-sets --issuer https://$RAILWAY_PUBLIC_DOMAIN and binds $PORT).
+CMD ["python", "cce_mcp.py"]

@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets
+.env
+
+# Library data + derived indexes stay local (never commit a firm's content)
+index/
+sample-library/
+content-library/
+*.npz
+*.db
+*.db-wal
+*.db-shm
+*.joblib
+.cce-*.db

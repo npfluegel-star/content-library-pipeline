@@ -1,0 +1,1 @@
+"""CCE adapters package."""
